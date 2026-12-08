@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Distributor Category Check</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #fff; --line: #e2e5ea; --text: #1b2330; --muted: #667085;
+    --accent: #1f5fd1; --silver: #6b7686; --gold: #a9770a; --plat: #5b4bc4;
+    --bad: #c0392b; --good: #1e8e5a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  .wrap { max-width: 1400px; margin: 0 auto; padding: 20px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .top { display: flex; gap: 14px; flex-wrap: wrap; align-items: stretch; margin-bottom: 14px; }
+  #drop { flex: 1 1 340px; border: 2px dashed #b9c1cf; border-radius: 10px; background: var(--card);
+          padding: 18px; text-align: center; cursor: pointer; }
+  #drop.over { border-color: var(--accent); background: #eef4ff; }
+  #drop b { display: block; font-size: 15px; margin-bottom: 4px; }
+  #drop span { color: var(--muted); font-size: 13px; }
+  .settings { flex: 0 1 330px; }
+  .settings label { display: block; font-weight: 600; margin-bottom: 6px; }
+  .settings input { width: 110px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+  .rules { color: var(--muted); font-size: 12.5px; margin-top: 8px; }
+  #msg { margin-bottom: 14px; padding: 10px 14px; border-radius: 8px; background: #fdecea; color: var(--bad); display: none; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .tile .n { font-size: 26px; font-weight: 700; }
+  .tile .l { color: var(--muted); font-size: 12.5px; }
+  .tile.bad .n { color: var(--bad); } .tile.good .n { color: var(--good); }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .tab { padding: 7px 14px; border: 1px solid var(--line); background: var(--card); border-radius: 20px; cursor: pointer; font: inherit; }
+  .tab.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .grow { flex: 1; }
+  #q { padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; font: inherit; min-width: 220px; }
+  button.btn { padding: 7px 12px; border: 1px solid var(--line); background: var(--card); border-radius: 6px; cursor: pointer; font: inherit; }
+  button.btn:hover, .tab:hover { border-color: var(--accent); }
+  button.small { padding: 4px 9px; font-size: 12.5px; white-space: nowrap; }
+  .tablewrap { overflow: auto; padding: 0; max-height: 70vh; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  th { position: sticky; top: 0; background: #f0f2f6; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); z-index: 1; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.name { white-space: normal; min-width: 180px; }
+  td.tot { font-weight: 700; }
+  .zero { color: #b3bac6; }
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 12px; font-size: 12.5px; font-weight: 600; color: #fff; }
+  .pill.silver { background: var(--silver); } .pill.gold { background: var(--gold); } .pill.platinum { background: var(--plat); }
+  .pill.other { background: #999; }
+  .dir { font-size: 12px; margin-left: 6px; font-weight: 600; }
+  .dir.up { color: var(--good); } .dir.down { color: var(--bad); }
+  .tag { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; margin-left: 6px; }
+  .empty { padding: 30px; text-align: center; color: var(--muted); }
+  #fileinfo { color: var(--muted); font-size: 12.5px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Distributor Category Check</h1>
+  <p class="sub">Upload the distributor report. PMS + AIF + SIF + GIFT (converted to ₹) is totalled per distributor code and compared with the Category column.</p>
+
+  <div class="top">
+    <div id="drop">
+      <b>Drop the distributor report (.xlsx) here, or click to choose</b>
+      <span>The file is read in your browser only. Nothing is uploaded anywhere.</span>
+      <div id="fileinfo"></div>
+      <input type="file" id="file" accept=".xlsx" hidden>
+    </div>
+    <div class="card settings">
+      <label for="rate">GIFT AUM: 1 USD = ₹ <input type="number" id="rate" step="0.01" min="0"></label>
+      <div class="rules">
+        Below ₹5 Cr → <b>Silver</b> &nbsp;·&nbsp; ₹5 Cr to ₹15 Cr → <b>Gold</b> &nbsp;·&nbsp; Above ₹15 Cr → <b>Platinum</b>
+      </div>
+    </div>
+  </div>
+
+  <div id="msg"></div>
+
+  <div id="results" hidden>
+    <div class="tiles">
+      <div class="card tile"><div class="n" id="tTotal">0</div><div class="l">Distributors in report</div></div>
+      <div class="card tile bad"><div class="n" id="tMis">0</div><div class="l">Category not matching</div></div>
+      <div class="card tile good"><div class="n" id="tOk">0</div><div class="l">Category matching</div></div>
+      <div class="card tile"><div class="n" id="tIgn">0</div><div class="l">Not considered (skipped)</div></div>
+    </div>
+
+    <div class="bar">
+      <button class="tab on" data-tab="mis">Not matching</button>
+      <button class="tab" data-tab="ign">Not considered</button>
+      <button class="tab" data-tab="all">All distributors</button>
+      <span class="grow"></span>
+      <input id="q" type="search" placeholder="Search code, name or RM">
+      <button class="btn" id="csv">Download this list (CSV)</button>
+    </div>
+
+    <div class="card tablewrap">
+      <table>
+        <thead><tr>
+          <th>Code</th><th>Distributor</th><th>RM</th>
+          <th class="num">PMS ₹ Cr</th><th class="num">AIF ₹ Cr</th><th class="num">SIF ₹ Cr</th><th class="num">GIFT ₹ Cr</th>
+          <th class="num">Total ₹ Cr</th><th>Category in report</th><th>Should be</th><th></th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="empty" id="empty" hidden></div>
+    </div>
+
+    <div class="bar" style="margin-top:12px">
+      <span class="sub" style="margin:0">The "not considered" list is saved in this browser.</span>
+      <span class="grow"></span>
+      <button class="btn" id="resetIgn" style="color:var(--bad)">Reset "Don't consider" list</button>
+      <button class="btn" id="expIgn">Back up skip list</button>
+      <button class="btn" id="impIgn">Restore skip list</button>
+      <input type="file" id="ignFile" accept=".json" hidden>
+    </div>
+  </div>
+</div>
+
+<script>
+//CORE-START
+const CR = 1e7;
+
+function expectedCategory(totalInr) {
+  if (totalInr < 5 * CR) return 'Silver';
+  if (totalInr <= 15 * CR) return 'Gold';
+  return 'Platinum';
+}
+
+async function inflateRaw(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+// Minimal .xlsx (zip) reader: returns { fileName: text } for the XML parts we need.
+async function unzipText(buffer, wanted) {
+  const u8 = new Uint8Array(buffer), dv = new DataView(buffer);
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('This is not a valid .xlsx file.');
+  const count = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+  const dec = new TextDecoder('utf-8'), out = {};
+  for (let n = 0; n < count; n++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+    const lho = dv.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nlen));
+    if (wanted(name)) {
+      const start = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true);
+      const raw = u8.subarray(start, start + csize);
+      out[name] = dec.decode(method === 0 ? raw : await inflateRaw(raw));
+    }
+    p += 46 + nlen + elen + clen;
+  }
+  return out;
+}
+
+function xmlDecode(s) {
+  if (s.indexOf('&') < 0) return s;
+  return s.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (m, e) => {
+    if (e === 'amp') return '&'; if (e === 'lt') return '<'; if (e === 'gt') return '>';
+    if (e === 'quot') return '"'; if (e === 'apos') return "'";
+    return String.fromCodePoint(e[1] === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10));
+  });
+}
+
+function textRuns(xml) {
+  let s = '';
+  xml.replace(/<t\b[^>]*>([\s\S]*?)<\/t>/g, (m, t) => { s += t; return m; });
+  return xmlDecode(s);
+}
+
+function colIndex(letters) {
+  let n = 0;
+  for (const ch of letters) n = n * 26 + (ch.charCodeAt(0) - 64);
+  return n - 1;
+}
+
+// Returns an array of rows, each an array of cell strings.
+function parseSheet(xml, shared) {
+  const rows = [];
+  const rowRe = /<row\b[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g;
+  let rm;
+  while ((rm = rowRe.exec(xml))) {
+    const row = [];
+    if (rm[1]) {
+      const cellRe = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g;
+      let cm, next = 0;
+      while ((cm = cellRe.exec(rm[1]))) {
+        const ref = /\br="([A-Z]+)\d+"/.exec(cm[1]);
+        const idx = ref ? colIndex(ref[1]) : next;
+        next = idx + 1;
+        const body = cm[2];
+        if (!body) continue;
+        const type = (/\bt="(\w+)"/.exec(cm[1]) || [])[1];
+        let val;
+        if (type === 'inlineStr') val = textRuns(body);
+        else {
+          const v = /<v\b[^>]*>([\s\S]*?)<\/v>/.exec(body);
+          if (!v) continue;
+          val = type === 's' ? (shared[+v[1]] || '') : xmlDecode(v[1]);
+        }
+        row[idx] = val;
+      }
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+
+async function readXlsx(buffer) {
+  const files = await unzipText(buffer, n => n === 'xl/sharedStrings.xml' || /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
+  const sheets = Object.keys(files).filter(n => n.startsWith('xl/worksheets/'))
+    .sort((a, b) => parseInt(a.match(/\d+/)[0]) - parseInt(b.match(/\d+/)[0]));
+  if (!sheets.length) throw new Error('No worksheet found in this file.');
+  const shared = [];
+  if (files['xl/sharedStrings.xml']) {
+    files['xl/sharedStrings.xml'].replace(/<si\b[^>]*?(?:\/>|>([\s\S]*?)<\/si>)/g, (m, b) => { shared.push(b ? textRuns(b) : ''); return m; });
+  }
+  return parseSheet(files[sheets[0]], shared);
+}
+
+function num(v) {
+  if (v == null || v === '') return 0;
+  const n = parseFloat(String(v).replace(/[,₹$\s]/g, ''));
+  return isFinite(n) ? n : 0;
+}
+
+const COLS = {
+  code: 'distributor code', name: 'distributor name', category: 'category',
+  pms: 'pms aum', aif: 'aif aum', sif: 'sif aum', gift: 'gift aum',
+  rm: 'rm name', type: 'distributor type', status: 'status'
+};
+const REQUIRED = ['code', 'category', 'pms', 'aif', 'sif', 'gift'];
+
+// Turns sheet rows into distributor records (amounts as in the report; GIFT in USD).
+function toRecords(rows) {
+  const hi = rows.findIndex(r => r.some(c => String(c || '').trim().toLowerCase() === COLS.code));
+  if (hi < 0) throw new Error('Could not find the "Distributor Code" column. Is this the distributor report?');
+  const head = rows[hi].map(c => String(c || '').trim().toLowerCase());
+  const at = {};
+  for (const k in COLS) at[k] = head.indexOf(COLS[k]);
+  const missing = REQUIRED.filter(k => at[k] < 0).map(k => COLS[k]);
+  if (missing.length) throw new Error('Missing column(s) in the report: ' + missing.join(', '));
+  const get = (r, k) => at[k] < 0 ? '' : String(r[at[k]] == null ? '' : r[at[k]]).trim();
+  const recs = [];
+  for (let i = hi + 1; i < rows.length; i++) {
+    const r = rows[i], code = get(r, 'code');
+    if (!code) continue;
+    recs.push({
+      code, name: get(r, 'name'), rm: get(r, 'rm'), type: get(r, 'type'), status: get(r, 'status'),
+      category: get(r, 'category'),
+      pms: num(get(r, 'pms')), aif: num(get(r, 'aif')), sif: num(get(r, 'sif')), giftUsd: num(get(r, 'gift'))
+    });
+  }
+  return recs;
+}
+
+function evaluate(rec, rate) {
+  const giftInr = rec.giftUsd * rate;
+  const total = rec.pms + rec.aif + rec.sif + giftInr;
+  const should = expectedCategory(total);
+  return { giftInr, total, should, match: rec.category.toLowerCase() === should.toLowerCase() };
+}
+//CORE-END
+
+const $ = id => document.getElementById(id);
+const LS_IGN = 'dcc.ignored', LS_RATE = 'dcc.usdRate';
+const RANK = { silver: 0, gold: 1, platinum: 2 };
+
+let records = [], tab = 'mis', shown = [];
+let ignored = {};
+try { ignored = JSON.parse(localStorage.getItem(LS_IGN) || '{}') || {}; } catch (e) { ignored = {}; }
+$('rate').value = localStorage.getItem(LS_RATE) || '90';
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const cr = v => v ? (v / CR).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '<span class="zero">–</span>';
+const inr = v => '₹' + v.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const pill = c => `<span class="pill ${c.toLowerCase() in RANK ? c.toLowerCase() : 'other'}">${esc(c || '(blank)')}</span>`;
+const rate = () => { const r = parseFloat($('rate').value); return isFinite(r) && r > 0 ? r : 0; };
+const saveIgnored = () => localStorage.setItem(LS_IGN, JSON.stringify(ignored));
+
+function showMsg(text) { $('msg').textContent = text || ''; $('msg').style.display = text ? 'block' : 'none'; }
+
+function render() {
+  const r = rate(), q = $('q').value.trim().toLowerCase();
+  const all = records.map(rec => ({ rec, ev: evaluate(rec, r), skip: !!ignored[rec.code] }));
+  const active = all.filter(x => !x.skip);
+  const mis = active.filter(x => !x.ev.match);
+
+  $('tTotal').textContent = all.length;
+  $('tMis').textContent = mis.length;
+  $('tOk').textContent = active.length - mis.length;
+  $('tIgn').textContent = all.length - active.length;
+
+  let list = tab === 'mis' ? mis : tab === 'ign' ? all.filter(x => x.skip) : all;
+  if (q) list = list.filter(x => (x.rec.code + ' ' + x.rec.name + ' ' + x.rec.rm).toLowerCase().includes(q));
+  list = list.slice().sort((a, b) => b.ev.total - a.ev.total);
+  shown = list;
+
+  $('rows').innerHTML = list.map(({ rec, ev, skip }) => {
+    const cur = RANK[rec.category.toLowerCase()], exp = RANK[ev.should.toLowerCase()];
+    const dir = ev.match ? '' : cur === undefined ? '' :
+      exp > cur ? '<span class="dir up">▲ upgrade</span>' : '<span class="dir down">▼ downgrade</span>';
+    const tags = (rec.type && rec.type.toLowerCase() !== 'distributor' ? `<span class="tag">${esc(rec.type)}</span>` : '') +
+                 (rec.status && rec.status.toLowerCase() !== 'active' ? `<span class="tag">${esc(rec.status)}</span>` : '');
+    const giftTitle = rec.giftUsd ? `$${rec.giftUsd.toLocaleString('en-US')} × ${r} = ${inr(ev.giftInr)}` : '';
+    const action = skip
+      ? `<button class="btn small" data-act="restore" data-code="${esc(rec.code)}">Consider again</button>`
+      : `<button class="btn small" data-act="skip" data-code="${esc(rec.code)}">Don't consider</button>`;
+    return `<tr>
+      <td>${esc(rec.code)}</td><td class="name">${esc(rec.name)}${tags}</td><td>${esc(rec.rm)}</td>
+      <td class="num" title="${inr(rec.pms)}">${cr(rec.pms)}</td>
+      <td class="num" title="${inr(rec.aif)}">${cr(rec.aif)}</td>
+      <td class="num" title="${inr(rec.sif)}">${cr(rec.sif)}</td>
+      <td class="num" title="${esc(giftTitle)}">${cr(ev.giftInr)}</td>
+      <td class="num tot" title="${inr(ev.total)}">${cr(ev.total) }</td>
+      <td>${pill(rec.category)}</td>
+      <td>${ev.match ? '<span class="zero">matches</span>' : pill(ev.should) + dir}</td>
+      <td>${action}</td></tr>`;
+  }).join('');
+
+  const empty = $('empty');
+  empty.hidden = list.length > 0;
+  empty.textContent = q ? 'Nothing matches your search.' :
+    tab === 'mis' ? 'All categories match. Nothing to change.' :
+    tab === 'ign' ? 'No distributors are skipped.' : 'No distributors found.';
+}
+
+async function loadFile(file) {
+  showMsg('');
+  try {
+    if (!/\.xlsx$/i.test(file.name)) throw new Error('Please choose the .xlsx distributor report.');
+    const recs = toRecords(await readXlsx(await file.arrayBuffer()));
+    if (!recs.length) throw new Error('The report has no distributor rows.');
+    records = recs;
+    $('fileinfo').textContent = 'Loaded: ' + file.name;
+    $('results').hidden = false;
+    render();
+  } catch (e) {
+    showMsg(e.message || String(e));
+  }
+}
+
+const drop = $('drop');
+drop.addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0]); e.target.value = ''; });
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => e.preventDefault());
+
+$('rate').addEventListener('input', () => {
+  if (rate()) localStorage.setItem(LS_RATE, String(rate()));
+  showMsg(rate() ? '' : 'Enter the USD to ₹ rate so GIFT AUM can be converted.');
+  if (records.length) render();
+});
+$('q').addEventListener('input', render);
+
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
+  render();
+}));
+
+$('rows').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const code = b.dataset.code;
+  if (b.dataset.act === 'skip') {
+    const rec = records.find(x => x.code === code);
+    ignored[code] = { name: rec ? rec.name : '', on: new Date().toISOString().slice(0, 10) };
+  } else delete ignored[code];
+  saveIgnored();
+  render();
+});
+
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+$('csv').addEventListener('click', () => {
+  const r = rate(), cell = v => '"' + String(v).replace(/"/g, '""') + '"';
+  const lines = [['Distributor Code', 'Distributor Name', 'RM Name', 'Category in report', 'Should be',
+    'PMS AUM (INR)', 'AIF AUM (INR)', 'SIF AUM (INR)', 'GIFT AUM (USD)', 'USD rate', 'GIFT AUM (INR)', 'Total (INR)', 'Total (Cr)']];
+  shown.forEach(({ rec, ev }) => lines.push([rec.code, rec.name, rec.rm, rec.category, ev.should,
+    rec.pms, rec.aif, rec.sif, rec.giftUsd, r, ev.giftInr.toFixed(2), ev.total.toFixed(2), (ev.total / CR).toFixed(2)]));
+  const label = { mis: 'not-matching', ign: 'not-considered', all: 'all' }[tab];
+  download(`distributor-category-${label}-${new Date().toISOString().slice(0, 10)}.csv`,
+    '﻿' + lines.map(l => l.map(cell).join(',')).join('\r\n'), 'text/csv');
+});
+
+$('resetIgn').addEventListener('click', () => {
+  const n = Object.keys(ignored).length;
+  if (!n) { showMsg(''); return; }
+  if (!confirm(`Reset the "Don't consider" list? All ${n} skipped distributor(s) will be checked again.`)) return;
+  ignored = {};
+  saveIgnored();
+  render();
+});
+
+$('expIgn').addEventListener('click', () =>
+  download('distributor-skip-list.json', JSON.stringify(ignored, null, 2), 'application/json'));
+$('impIgn').addEventListener('click', () => $('ignFile').click());
+$('ignFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error();
+    for (const code in data) ignored[code] = data[code];
+    saveIgnored(); showMsg(''); render();
+  } catch (err) { showMsg('That file is not a valid skip list backup.'); }
+});
+</script>
+</body>
+</html>
