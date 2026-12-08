@@ -12,7 +12,7 @@
   }
   * { box-sizing: border-box; }
   body { margin: 0; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); }
-  .wrap { max-width: 1400px; margin: 0 auto; padding: 20px; }
+  .wrap { max-width: 1600px; margin: 0 auto; padding: 20px; }
   h1 { font-size: 20px; margin: 0 0 4px; }
   .sub { color: var(--muted); margin: 0 0 16px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
@@ -35,7 +35,7 @@
   .tab { padding: 7px 14px; border: 1px solid var(--line); background: var(--card); border-radius: 20px; cursor: pointer; font: inherit; }
   .tab.on { background: var(--accent); border-color: var(--accent); color: #fff; }
   .grow { flex: 1; }
-  #q { padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; font: inherit; min-width: 220px; }
+  #q { padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; font: inherit; min-width: 290px; }
   button.btn { padding: 7px 12px; border: 1px solid var(--line); background: var(--card); border-radius: 6px; cursor: pointer; font: inherit; }
   button.btn:hover, .tab:hover { border-color: var(--accent); }
   button.small { padding: 4px 9px; font-size: 12.5px; white-space: nowrap; }
@@ -92,14 +92,14 @@
       <button class="tab" data-tab="ign">Not considered</button>
       <button class="tab" data-tab="all">All distributors</button>
       <span class="grow"></span>
-      <input id="q" type="search" placeholder="Search code, name or RM">
+      <input id="q" type="search" placeholder="Search code, name, email, mobile or RM">
       <button class="btn" id="csv">Download this list (CSV)</button>
     </div>
 
     <div class="card tablewrap">
       <table>
         <thead><tr>
-          <th>Code</th><th>Distributor</th><th>RM</th>
+          <th>Code</th><th>Distributor</th><th>Email</th><th>Mobile</th><th>RM</th>
           <th class="num">PMS ₹ Cr</th><th class="num">AIF ₹ Cr</th><th class="num">SIF ₹ Cr</th><th class="num">GIFT ₹ Cr</th>
           <th class="num">Total ₹ Cr</th><th>Category in report</th><th>Should be</th><th></th>
         </tr></thead>
@@ -235,7 +235,7 @@ function num(v) {
 const COLS = {
   code: 'distributor code', name: 'distributor name', category: 'category',
   pms: 'pms aum', aif: 'aif aum', sif: 'sif aum', gift: 'gift aum',
-  rm: 'rm name', type: 'distributor type', status: 'status'
+  rm: 'rm name', email: 'email', mobile: 'mobile', type: 'distributor type', status: 'status'
 };
 const REQUIRED = ['code', 'category', 'pms', 'aif', 'sif', 'gift'];
 
@@ -254,8 +254,8 @@ function toRecords(rows) {
     const r = rows[i], code = get(r, 'code');
     if (!code) continue;
     recs.push({
-      code, name: get(r, 'name'), rm: get(r, 'rm'), type: get(r, 'type'), status: get(r, 'status'),
-      category: get(r, 'category'),
+      code, name: get(r, 'name'), email: get(r, 'email'), mobile: get(r, 'mobile'), rm: get(r, 'rm'),
+      type: get(r, 'type'), status: get(r, 'status'), category: get(r, 'category'),
       pms: num(get(r, 'pms')), aif: num(get(r, 'aif')), sif: num(get(r, 'sif')), giftUsd: num(get(r, 'gift'))
     });
   }
@@ -300,7 +300,7 @@ function render() {
   $('tIgn').textContent = all.length - active.length;
 
   let list = tab === 'mis' ? mis : tab === 'ign' ? all.filter(x => x.skip) : all;
-  if (q) list = list.filter(x => (x.rec.code + ' ' + x.rec.name + ' ' + x.rec.rm).toLowerCase().includes(q));
+  if (q) list = list.filter(x => [x.rec.code, x.rec.name, x.rec.email, x.rec.mobile, x.rec.rm].join(' ').toLowerCase().includes(q));
   list = list.slice().sort((a, b) => b.ev.total - a.ev.total);
   shown = list;
 
@@ -315,12 +315,13 @@ function render() {
       ? `<button class="btn small" data-act="restore" data-code="${esc(rec.code)}">Consider again</button>`
       : `<button class="btn small" data-act="skip" data-code="${esc(rec.code)}">Don't consider</button>`;
     return `<tr>
-      <td>${esc(rec.code)}</td><td class="name">${esc(rec.name)}${tags}</td><td>${esc(rec.rm)}</td>
+      <td>${esc(rec.code)}</td><td class="name">${esc(rec.name)}${tags}</td>
+      <td>${esc(rec.email)}</td><td>${esc(rec.mobile)}</td><td>${esc(rec.rm)}</td>
       <td class="num" title="${inr(rec.pms)}">${cr(rec.pms)}</td>
       <td class="num" title="${inr(rec.aif)}">${cr(rec.aif)}</td>
       <td class="num" title="${inr(rec.sif)}">${cr(rec.sif)}</td>
       <td class="num" title="${esc(giftTitle)}">${cr(ev.giftInr)}</td>
-      <td class="num tot" title="${inr(ev.total)}">${cr(ev.total) }</td>
+      <td class="num tot" title="${inr(ev.total)}">${cr(ev.total)}</td>
       <td>${pill(rec.category)}</td>
       <td>${ev.match ? '<span class="zero">matches</span>' : pill(ev.should) + dir}</td>
       <td>${action}</td></tr>`;
@@ -392,9 +393,9 @@ function download(name, text, type) {
 
 $('csv').addEventListener('click', () => {
   const r = rate(), cell = v => '"' + String(v).replace(/"/g, '""') + '"';
-  const lines = [['Distributor Code', 'Distributor Name', 'RM Name', 'Category in report', 'Should be',
+  const lines = [['Distributor Code', 'Distributor Name', 'Email', 'Mobile', 'RM Name', 'Category in report', 'Should be',
     'PMS AUM (INR)', 'AIF AUM (INR)', 'SIF AUM (INR)', 'GIFT AUM (USD)', 'USD rate', 'GIFT AUM (INR)', 'Total (INR)', 'Total (Cr)']];
-  shown.forEach(({ rec, ev }) => lines.push([rec.code, rec.name, rec.rm, rec.category, ev.should,
+  shown.forEach(({ rec, ev }) => lines.push([rec.code, rec.name, rec.email, rec.mobile, rec.rm, rec.category, ev.should,
     rec.pms, rec.aif, rec.sif, rec.giftUsd, r, ev.giftInr.toFixed(2), ev.total.toFixed(2), (ev.total / CR).toFixed(2)]));
   const label = { mis: 'not-matching', ign: 'not-considered', all: 'all' }[tab];
   download(`distributor-category-${label}-${new Date().toISOString().slice(0, 10)}.csv`,
